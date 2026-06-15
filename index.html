@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 上海行 · 行程地圖</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --bg:#0f1115; --card:#1a1d24; --line:#2a2e38;
+    --txt:#e8eaed; --sub:#9aa0aa;
+    --sight:#e23744; --food:#f5901e; --hotel:#1aa3a3; --play:#8b5cf6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--txt);}
+  .wrap{display:flex;flex-direction:column;height:100vh;}
+  header{padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);}
+  header h1{font-size:17px;}
+  header p{font-size:12px;color:var(--sub);margin-top:2px;}
+  .tabs{display:flex;gap:6px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto;}
+  .tab{flex:none;padding:6px 12px;border-radius:16px;background:#232733;color:var(--sub);
+       font-size:13px;cursor:pointer;border:1px solid transparent;white-space:nowrap;}
+  .tab.active{background:var(--sight);color:#fff;border-color:var(--sight);}
+  .main{flex:1;display:flex;min-height:0;}
+  #map{flex:1;min-height:0;}
+  .panel{width:360px;max-width:44vw;overflow-y:auto;background:var(--card);border-left:1px solid var(--line);}
+  .daysum{padding:11px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub);line-height:1.6;}
+  .daysum b{color:var(--txt);}
+  .item{display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;transition:.15s;}
+  .item:hover,.item.active{background:#232733;}
+  .pin{flex:none;width:27px;height:27px;border-radius:50%;color:#fff;font-size:13px;font-weight:700;
+       display:flex;align-items:center;justify-content:center;}
+  .it h3{font-size:14px;}
+  .it .tag{font-size:11px;margin:2px 0;}
+  .it p{font-size:12px;color:var(--sub);line-height:1.45;}
+  .it .must{font-size:12px;color:#ffd9a8;line-height:1.45;margin-top:3px;}
+  .leaflet-popup-content{font-size:13px;line-height:1.5;}
+  .leaflet-popup-content b{color:var(--sight);}
+  @media(max-width:680px){
+    .main{flex-direction:column;}
+    #map{height:42vh;flex:none;}
+    .panel{width:100%;max-width:100%;border-left:none;border-top:1px solid var(--line);}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🗺️ 2026 上海行 · 行程地圖</h1>
+    <p>2026/7/10–7/14 · 4人 · 紅=景點 橙=美食 紫=樂園 青=住宿（座標為近似值）</p>
+  </header>
+  <div class="tabs" id="tabs"></div>
+  <div class="main">
+    <div id="map"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const C={sight:'#e23744',food:'#f5901e',hotel:'#1aa3a3',play:'#8b5cf6'};
+const days=[
+{
+  id:"Day 1", date:"7/10 五", title:"南京路步行街",
+  summary:"包車 浦東→飯店→外灘。動線：西口下車→購物→觀光小火車→伴手禮→百貨晚餐→外灘夜景。",
+  spots:[
+    {l:"1",t:"sight",name:"名創優品 Miniso",tag:"已排·生活雜貨",lat:31.2358,lng:121.4770,desc:"步行街西段，平價文具/生活小物。"},
+    {l:"2",t:"sight",name:"樂高 LEGO 旗艦店",tag:"玩具·親子",lat:31.2362,lng:121.4780,desc:"亞洲級旗艦，上海主題積木。"},
+    {l:"3",t:"sight",name:"泡泡瑪特 POP MART",tag:"潮玩·盲盒",lat:31.2366,lng:121.4788,desc:"Labubu／盲盒。"},
+    {l:"4",t:"sight",name:"南京路觀光小火車",tag:"體驗·省腳力",lat:31.2375,lng:121.4810,desc:"步行街來回接駁，好拍。"},
+    {l:"🍜",t:"food",name:"上海小吃街",tag:"小吃集中地",lat:31.2380,lng:121.4838,desc:"步行街旁2樓，近河南中路。",must:"必吃：生煎、蔥油餅、小籠包、蟹殼黃、糖醋排骨"},
+    {l:"🥮",t:"food",name:"泰康食品",tag:"伴手禮·南京東路766號",lat:31.2370,lng:121.4800,desc:"老字號食品店。",must:"必買：蝴蝶酥、鮮肉月餅、小籠湯包、萬年青餅乾"},
+    {l:"🦐",t:"food",name:"新雅粵菜館",tag:"正餐·南京東路719號",lat:31.2371,lng:121.4798,desc:"想坐下吃的老字號。",must:"必點：新雅滑蝦仁、響油鱔絲、南乳糟香魚片"},
+    {l:"5",t:"sight",name:"新世界大丸百貨",tag:"百貨·餐飲休息",lat:31.2393,lng:121.4855,desc:"東口靠外灘，冷氣+晚餐。"},
+    {l:"6",t:"sight",name:"和平飯店",tag:"地標·外灘口",lat:31.2405,lng:121.4875,desc:"Art Deco 經典外觀。"},
+    {l:"7",t:"sight",name:"外灘",tag:"夜景·收尾",lat:31.2405,lng:121.4892,desc:"萬國建築群+浦東夜景。"},
+    {l:"🏨",t:"hotel",name:"弗斯特逸住酒店",tag:"住宿",lat:31.2545,lng:121.4715,desc:"靜安區寶山路188號。"},
+  ]
+},
+{
+  id:"Day 2", date:"7/11 六", title:"田子坊·豫園城隍廟",
+  summary:"9:30 退房→田子坊→梅龍鎮酒家(午)→豫園/城隍廟→周浦民宿，附近超市採買隔天早餐。",
+  spots:[
+    {l:"1",t:"sight",name:"田子坊",tag:"文創弄堂·泰康路210弄",lat:31.2110,lng:121.4665,desc:"老上海弄堂改的文創園區，超好拍。10:00–22:00。",must:"必吃：海棠糕、蔥油餅、豆花、滷味｜逛：手作小店、香薰店、茶館"},
+    {l:"🍤",t:"food",name:"梅龍鎮酒家",tag:"本幫菜·午餐·南京西路",lat:31.2308,lng:121.4585,desc:"1938年創立的老字號梅家菜。",must:"必點：松鼠桂魚、清炒河蝦仁、上海燻魚、蜜汁火方、清蒸獅子頭"},
+    {l:"2",t:"sight",name:"豫園 / 城隍廟",tag:"明代園林·老城隍廟",lat:31.2272,lng:121.4920,desc:"九曲橋、湖心亭，江南庭園代表。"},
+    {l:"🥟",t:"food",name:"南翔饅頭店（豫園店）",tag:"米其林必比登",lat:31.2274,lng:121.4915,desc:"創始店在豫園九曲橋旁，排隊約20分鐘+。",must:"必吃：蟹粉小籠、傳統鮮肉小籠、本幫燻魚"},
+    {l:"🏠",t:"hotel",name:"周浦民宿（包棟）",tag:"住宿·浦東",lat:31.1135,lng:121.5860,desc:"秀沿路2585弄文怡苑。抵達後超市採買早餐。"},
+  ]
+},
+{
+  id:"Day 3", date:"7/12 日", title:"上海迪士尼樂園",
+  summary:"迪士尼整天。建議：迪士尼管家／早鳥入園，善用排隊預約。",
+  spots:[
+    {l:"🏰",t:"play",name:"上海迪士尼樂園",tag:"主題樂園·整天",lat:31.1433,lng:121.6573,desc:"奇幻童話城堡、創極速光輪、加勒比海盜、七個小矮人礦山車。"},
+  ]
+},
+{
+  id:"Day 4", date:"7/13 一", title:"上海迪士尼樂園",
+  summary:"迪士尼整天（第二天）。備案：迪士尼小鎮、七寶老街、小上海步行街、周浦夜市。",
+  spots:[
+    {l:"🏰",t:"play",name:"上海迪士尼樂園",tag:"主題樂園·整天",lat:31.1433,lng:121.6573,desc:"第二天可主攻第一天沒玩到的設施與表演。"},
+    {l:"🛍️",t:"sight",name:"迪士尼小鎮（備案）",tag:"免費商店街",lat:31.1490,lng:121.6620,desc:"園區外免門票，餐飲購物。"},
+    {l:"🍢",t:"sight",name:"周浦夜市（備案）",tag:"夜市",lat:31.1140,lng:121.5870,desc:"民宿附近，晚上小吃。"},
+  ]
+},
+{
+  id:"Day 5", date:"7/14 二", title:"凱德虹口商業中心",
+  summary:"凱德虹口吃飯逛街→15:00 出發機場→CI0504 19:50 起飛。",
+  spots:[
+    {l:"1",t:"sight",name:"凱德虹口商業中心",tag:"百貨·西江灣路388號",lat:31.2780,lng:121.4835,desc:"南洋美食主題商場，B2吃貨層近40品牌（6成首店）。",must:"推薦：俏阿妮雲南米線(全國首店)、太善南洋茶餐廳(海南雞/椰漿飯)、雲海肴、綠檸食堂、KOI"},
+  ]
+},
+];
+
+const map=L.map('map').setView([31.23,121.49],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+
+function icon(l,t){return L.divIcon({className:'',html:
+  `<div style="width:27px;height:27px;border-radius:50%;background:${C[t]};color:#fff;display:flex;
+   align-items:center;justify-content:center;font-weight:700;font-size:13px;border:2px solid #fff;
+   box-shadow:0 1px 4px rgba(0,0,0,.5)">${l}</div>`,iconSize:[27,27],iconAnchor:[13,13]});}
+
+let layer=L.layerGroup().addTo(map);
+const tabs=document.getElementById('tabs');
+const panel=document.getElementById('panel');
+
+function render(i){
+  const d=days[i];
+  document.querySelectorAll('.tab').forEach((t,k)=>t.classList.toggle('active',k===i));
+  layer.clearLayers();
+  const mk={};
+  d.spots.forEach(s=>{
+    const m=L.marker([s.lat,s.lng],{icon:icon(s.l,s.t)}).addTo(layer)
+      .bindPopup(`<b>${s.name}</b><br>${s.tag}<br>${s.desc}${s.must?'<br>⭐ '+s.must:''}`);
+    mk[s.name]=m;
+  });
+  // 同類景點連線（只連 sight，呈現動線）
+  const route=d.spots.filter(s=>s.t==='sight').map(s=>[s.lat,s.lng]);
+  if(route.length>1) L.polyline(route,{color:C.sight,weight:3,opacity:.5,dashArray:'6 6'}).addTo(layer);
+  map.fitBounds(d.spots.map(s=>[s.lat,s.lng]),{padding:[50,50],maxZoom:16});
+  // panel
+  panel.innerHTML=`<div class="daysum"><b>${d.id} · ${d.date} · ${d.title}</b><br>${d.summary}</div>`;
+  d.spots.forEach(s=>{
+    const div=document.createElement('div');div.className='item';
+    div.innerHTML=`<div class="pin" style="background:${C[s.t]}">${s.l}</div>
+      <div class="it"><h3>${s.name}</h3><div class="tag" style="color:${C[s.t]}">${s.tag}</div>
+      <p>${s.desc}</p>${s.must?'<div class="must">⭐ '+s.must+'</div>':''}</div>`;
+    div.onclick=()=>{document.querySelectorAll('.item').forEach(x=>x.classList.remove('active'));
+      div.classList.add('active');map.flyTo([s.lat,s.lng],16,{duration:.6});mk[s.name].openPopup();};
+    panel.appendChild(div);
+  });
+  panel.scrollTop=0;
+}
+
+days.forEach((d,i)=>{
+  const b=document.createElement('div');b.className='tab';b.textContent=`${d.id} ${d.date}`;
+  b.onclick=()=>render(i);tabs.appendChild(b);
+});
+render(0);
+</script>
+</body>
+</html>
